@@ -1,69 +1,68 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import Link from 'next/link';
+import AdminBar from '@/components/AdminBar';
+import { requireAdmin } from '@/lib/auth';
+import { allDocuments } from '@/lib/documents';
+import { EMAIL_READY } from '@/lib/email';
+import { DOC_STATUS, shortDate } from '@/lib/labels';
+import { STORE_KIND } from '@/lib/store';
 
-export default function Home() {
+export const metadata = { title: { absolute: 'Documents · QRS Sign' } };
+
+export default async function Dashboard() {
+  await requireAdmin();
+  const docs = await allDocuments();
+  const count = (s) => docs.filter((d) => d.status === s).length;
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.js</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      <AdminBar />
+      <main className="wrap stack">
+        <div className="row between">
+          <h1 style={{ margin: 0 }}>Documents</h1>
+          <Link className="btn btn-gold" href="/documents/new">
+            Send a document
+          </Link>
+        </div>
+        {!EMAIL_READY ? (
+          <p className="notice">
+            Email isn&rsquo;t set up yet (<code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code>), so signing links aren&rsquo;t emailed: copy each one from the document page and send it yourself.
           </p>
+        ) : null}
+        {STORE_KIND === 'local' ? <p className="hint">Documents are stored on this computer (.data). Set the Supabase variables before deploying.</p> : null}
+        <div className="counts">
+          <div className="count"><b>{count('sent')}</b><span>Waiting for signatures</span></div>
+          <div className="count"><b>{count('completed')}</b><span>Completed</span></div>
+          <div className="count"><b>{count('declined')}</b><span>Declined</span></div>
+          <div className="count"><b>{count('voided')}</b><span>Voided</span></div>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        <section className="card" aria-label="All documents">
+          {docs.length ? (
+            <ul className="doc-list">
+              {docs.map((d) => {
+                const signed = d.signers.filter((s) => s.status === 'signed').length;
+                return (
+                  <li key={d.id}>
+                    <Link href={`/documents/${d.id}`}>
+                      <span>
+                        <b>{d.title}</b>
+                        <br />
+                        <small>{d.signers.map((s) => s.name).join(', ')}</small>
+                      </span>
+                      <small>
+                        {signed} of {d.signers.length} signed · {shortDate(d.updatedAt)}
+                      </small>
+                      <span className={`pill s-${d.status}`}>{DOC_STATUS[d.status]}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>
+              No documents yet. <Link href="/documents/new">Send your first one.</Link>
+            </p>
+          )}
+        </section>
       </main>
-    </div>
+    </>
   );
 }

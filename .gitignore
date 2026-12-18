@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# documents and signed files when running without Supabase
+/.data/
+
+# keep the template
+!.env.example
